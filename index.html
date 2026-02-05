@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Widget Carteira B3</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        background-color: #000000;
+        color: #ffffff;
+        margin: 0;
+        padding: 10px;
+        font-size: 14px;
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #333;
+        padding-bottom: 5px;
+        margin-bottom: 10px;
+      }
+
+      .header h1 {
+        font-size: 16px;
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #888;
+      }
+
+      .total-summary {
+        font-size: 12px;
+        text-align: right;
+      }
+
+      .asset-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid #1a1a1a;
+      }
+
+      .asset-info {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .ticker {
+        font-weight: bold;
+        font-size: 15px;
+      }
+
+      .shares {
+        font-size: 11px;
+        color: #666;
+      }
+
+      .asset-values {
+        text-align: right;
+      }
+
+      .current-price {
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .variation {
+        font-size: 12px;
+        font-weight: bold;
+      }
+      .profit {
+        color: #00ff7f;
+      } 
+      .loss {
+        color: #ff4d4d;
+      } 
+      .neutral {
+        color: #aaaaaa;
+      }
+
+      .loading {
+        text-align: center;
+        color: #666;
+        margin-top: 20px;
+      }
+      .last-update {
+        font-size: 9px;
+        color: #444;
+        text-align: center;
+        margin-top: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Carteira</h1>
+      <div class="total-summary" id="totalSummary">...</div>
+    </div>
+
+    <div id="assets-container">
+      <div class="loading">Carregando cotações...</div>
+    </div>
+
+    <div class="last-update" id="lastUpdate"></div>
+
+    <script>
+      const myPortfolio = [
+        { ticker: "BLAU3", qtd: 26, pm: 10.34 },
+        { ticker: "CYRE3", qtd: 9, pm: 31.4 },
+        { ticker: "PETR4", qtd: 8, pm: 37.89 },
+        { ticker: "RECV3", qtd: 27, pm: 11.18 },
+        { ticker: "ABCB4", qtd: 11, pm: 27.44 },
+      ];
+
+      const API_TOKEN = "dXs7FG5jNvM7fVM7XUgSM1";
+
+      async function fetchStockData() {
+        const tickers = myPortfolio.map((asset) => asset.ticker).join(",");
+        const url = `https://brapi.dev/api/quote/${tickers}?token=${API_TOKEN}`;
+
+        try {
+          const response = await fetch(url);
+          const data = await response.json();
+          renderWidget(data.results);
+        } catch (error) {
+          console.error("Erro:", error);
+          document.getElementById("assets-container").innerHTML =
+            '<div style="color:red; text-align:center">Erro API. Tente recarregar.</div>';
+        }
+      }
+
+      function renderWidget(marketData) {
+        const container = document.getElementById("assets-container");
+        container.innerHTML = "";
+
+        let totalProfitLoss = 0;
+
+        myPortfolio.forEach((myAsset) => {
+          const marketAsset = marketData.find(
+            (m) => m.symbol === myAsset.ticker,
+          );
+
+          if (marketAsset) {
+            const priceNow = marketAsset.regularMarketPrice;
+
+            const diffPerShare = priceNow - myAsset.pm;
+            const totalDiff = diffPerShare * myAsset.qtd;
+
+            totalProfitLoss += totalDiff;
+
+            const isProfit = totalDiff >= 0;
+            const colorClass = isProfit ? "profit" : "loss";
+            const sign = isProfit ? "+" : "";
+
+            const htmlRow = `
+                        <div class="asset-row">
+                            <div class="asset-info">
+                                <span class="ticker">${myAsset.ticker}</span>
+                                <span class="shares">${myAsset.qtd} ações • PM ${myAsset.pm.toFixed(2)}</span>
+                            </div>
+                            <div class="asset-values">
+                                <div class="current-price">R$ ${priceNow.toFixed(2)}</div>
+                                <div class="variation ${colorClass}">
+                                    ${sign}R$ ${totalDiff.toFixed(2)}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+            container.innerHTML += htmlRow;
+          }
+        });
+        const totalColor = totalProfitLoss >= 0 ? "profit" : "loss";
+        const totalSign = totalProfitLoss >= 0 ? "+" : "";
+        document.getElementById("totalSummary").innerHTML = `
+                Resultado Total<br>
+                <span class="${totalColor}" style="font-weight:bold; font-size:14px">
+                    ${totalSign}R$ ${totalProfitLoss.toFixed(2)}
+                </span>
+            `;
+
+        const now = new Date();
+        document.getElementById("lastUpdate").innerText =
+          `Atualizado: ${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
+      }
+
+      fetchStockData();
+    </script>
+  </body>
+</html>
